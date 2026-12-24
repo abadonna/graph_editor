@@ -57,6 +57,16 @@
 		font: inherit;
 	}
 	input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent-2); }
+	select {
+		background: #171b22;
+		color: var(--text);
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		padding: 5px 7px;
+		font: inherit;
+		cursor: pointer;
+	}
+	select:focus { outline: none; border-color: var(--accent-2); }
 	input[type="file"] { width: 100%; color: var(--muted); font: inherit; }
 	button {
 		background: #2e3644;
@@ -145,33 +155,39 @@
 <body>
 <div id="app">
 	<aside id="sidebar">
-		<h1>Nav Graph Editor</h1>
-
-		<div class="section">
-			<h2>Картинка</h2>
-			<input type="file" id="imageInput" accept="image/*">
-			<div class="row" style="margin-top:8px">
-				<label class="check"><input type="checkbox" id="imageVisible" checked> показывать</label>
-			</div>
-			<div class="row">
-				<label for="imageOpacity">Прозрачность</label>
-				<input type="range" id="imageOpacity" min="0.1" max="1" step="0.05" value="0.9" style="flex:1">
-			</div>
-			<div id="imageInfo">Картинка не загружена</div>
+		<div class="row" style="justify-content:space-between">
+			<h1 data-i18n="appTitle">Nav Graph Editor</h1>
+			<select id="langSelect" title="Language / Язык">
+				<option value="ru">Русский</option>
+				<option value="en">English</option>
+			</select>
 		</div>
 
 		<div class="section">
-			<h2>Инструмент</h2>
+			<h2 data-i18n="imageSection">Картинка</h2>
+			<input type="file" id="imageInput" accept="image/*">
+			<div class="row" style="margin-top:8px">
+				<label class="check"><input type="checkbox" id="imageVisible" checked> <span data-i18n="imageVisible">показывать</span></label>
+			</div>
+			<div class="row">
+				<label for="imageOpacity"><span data-i18n="imageOpacity">Прозрачность</span></label>
+				<input type="range" id="imageOpacity" min="0.1" max="1" step="0.05" value="0.9" style="flex:1">
+			</div>
+			<div id="imageInfo" data-i18n="imageNotLoaded">Картинка не загружена</div>
+		</div>
+
+		<div class="section">
+			<h2 data-i18n="toolSection">Инструмент</h2>
 			<div class="tools" id="tools">
-				<button data-tool="select" class="active" title="V">Выбор / тащить</button>
-				<button data-tool="add" title="A">Добавить ноду</button>
-				<button data-tool="connect" title="C">Соединить</button>
-				<button data-tool="delete" title="D">Удалить</button>
+				<button data-tool="select" class="active" title="V" data-i18n="toolSelect">Выбор / тащить</button>
+				<button data-tool="add" title="A" data-i18n="toolAdd">Добавить ноду</button>
+				<button data-tool="connect" title="C" data-i18n="toolConnect">Соединить</button>
+				<button data-tool="delete" title="D" data-i18n="toolDelete">Удалить</button>
 			</div>
 			<div class="row" style="margin-top:8px">
-				<label class="check" title="Связь только от первой ноды ко второй"><input type="checkbox" id="oneWayEdge"> односторонняя связь (A → B)</label>
+				<label class="check" data-i18n-title="oneWayTitle" title="Связь только от первой ноды ко второй"><input type="checkbox" id="oneWayEdge"> <span data-i18n="oneWay">односторонняя связь (A → B)</span></label>
 			</div>
-			<div class="hint" style="margin-top:8px">
+			<div class="hint" style="margin-top:8px" data-i18n-html="toolHint">
 				<kbd>Space</kbd> / СКМ — панорама, колесо — зум.
 				<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> — отмена/повтор.
 				<kbd>Esc</kbd> — сбросить выбор.
@@ -179,19 +195,19 @@
 		</div>
 
 		<div class="section">
-			<h2>Сетка</h2>
+			<h2 data-i18n="gridSection">Сетка</h2>
 			<div class="row">
-				<label class="check"><input type="checkbox" id="gridVisible" checked> показывать</label>
-				<label class="check"><input type="checkbox" id="gridSnap"> привязывать</label>
+				<label class="check"><input type="checkbox" id="gridVisible" checked> <span data-i18n="gridVisible">показывать</span></label>
+				<label class="check"><input type="checkbox" id="gridSnap"> <span data-i18n="gridSnap">привязывать</span></label>
 			</div>
 			<div class="row">
-				<label for="gridSize">Шаг</label>
+				<label for="gridSize" data-i18n="gridSize">Шаг</label>
 				<input type="number" id="gridSize" min="1" step="1" value="64">
 			</div>
 		</div>
 
 		<div class="section">
-			<h2>Экспорт координат</h2>
+			<h2 data-i18n="exportSection">Экспорт координат</h2>
 			<div class="hint" style="margin-bottom:8px">
 				x′ = x · scale + offsetX<br>
 				y′ = (±y) · scale + offsetY
@@ -209,26 +225,26 @@
 				<input type="number" id="exportOffsetY" step="any" value="0">
 			</div>
 			<div class="row">
-				<label class="check"><input type="checkbox" id="exportFlipY"> инвертировать Y (y вверх)</label>
+				<label class="check"><input type="checkbox" id="exportFlipY"> <span data-i18n="exportFlipY">инвертировать Y (y вверх)</span></label>
 			</div>
 			<div class="row">
-				<label class="check"><input type="checkbox" id="exportRound" checked> округлять до целых</label>
+				<label class="check"><input type="checkbox" id="exportRound" checked> <span data-i18n="exportRound">округлять до целых</span></label>
 			</div>
 		</div>
 
 		<div class="section">
-			<h2>Граф</h2>
-			<div id="stats"><span>Нод: <b id="nodeCount">0</b></span><span>Рёбер: <b id="edgeCount">0</b></span></div>
+			<h2 data-i18n="graphSection">Граф</h2>
+			<div id="stats"><span><span data-i18n="nodesLabel">Нод:</span> <b id="nodeCount">0</b></span><span><span data-i18n="edgesLabel">Рёбер:</span> <b id="edgeCount">0</b></span></div>
 			<div id="selectionInfo"></div>
 			<div class="row" style="margin-top:8px">
-				<button id="newGraphBtn" class="danger">Новый граф</button>
-				<button id="saveJsonBtn">Сохранить .json</button>
-				<button id="loadJsonBtn">Загрузить .json</button>
+				<button id="newGraphBtn" class="danger" data-i18n="newGraph">Новый граф</button>
+				<button id="saveJsonBtn" data-i18n="saveJson">Сохранить .json</button>
+				<button id="loadJsonBtn" data-i18n="loadJson">Загрузить .json</button>
 			</div>
 			<input type="file" id="jsonInput" accept=".json,application/json" style="display:none">
 			<div class="row" style="margin-top:8px">
-				<button id="copyLuaBtn">Копировать Lua</button>
-				<button id="downloadLuaBtn" class="primary">Скачать .lua</button>
+				<button id="copyLuaBtn" data-i18n="copyLua">Копировать Lua</button>
+				<button id="downloadLuaBtn" class="primary" data-i18n="downloadLua">Скачать .lua</button>
 			</div>
 		</div>
 
@@ -240,7 +256,7 @@
 
 	<main id="canvasWrap">
 		<canvas id="canvas"></canvas>
-		<div id="dropZone">Отпусти картинку или .json</div>
+		<div id="dropZone" data-i18n="dropZone">Отпусти картинку или .json</div>
 		<div id="hud"></div>
 	</main>
 </div>
@@ -250,11 +266,113 @@
 	'use strict';
 
 	const STORAGE_KEY = 'nav_graph_editor_v1';
+	const LANG_KEY = 'nav_graph_editor_lang';
 	const MIN_SCALE = 0.02;
 	const MAX_SCALE = 20;
 	const NODE_HIT_RADIUS = 11;
 	const EDGE_HIT_DISTANCE = 7;
 	const DEFAULT_EXPORT = { scale: 1, offsetX: 0, offsetY: 0, flipY: false, round: true };
+
+	const I18N = {
+		ru: {
+			appTitle: 'Nav Graph Editor',
+			imageSection: 'Картинка',
+			imageVisible: 'показывать',
+			imageOpacity: 'Прозрачность',
+			imageNotLoaded: 'Картинка не загружена',
+			toolSection: 'Инструмент',
+			toolSelect: 'Выбор / тащить',
+			toolAdd: 'Добавить ноду',
+			toolConnect: 'Соединить',
+			toolDelete: 'Удалить',
+			oneWay: 'односторонняя связь (A → B)',
+			oneWayTitle: 'Связь только от первой ноды ко второй',
+			toolHint: '<kbd>Space</kbd> / СКМ — панорама, колесо — зум. <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> — отмена/повтор. <kbd>Esc</kbd> — сбросить выбор.',
+			gridSection: 'Сетка',
+			gridVisible: 'показывать',
+			gridSnap: 'привязывать',
+			gridSize: 'Шаг',
+			exportSection: 'Экспорт координат',
+			exportFlipY: 'инвертировать Y (y вверх)',
+			exportRound: 'округлять до целых',
+			graphSection: 'Граф',
+			nodesLabel: 'Нод:',
+			edgesLabel: 'Рёбер:',
+			newGraph: 'Новый граф',
+			saveJson: 'Сохранить .json',
+			loadJson: 'Загрузить .json',
+			copyLua: 'Копировать Lua',
+			downloadLua: 'Скачать .lua',
+			dropZone: 'Отпусти картинку или .json',
+			selectionNone: 'Ничего не выбрано',
+			selectionNode: 'Нода {n}: x={x}, y={y}',
+			hudSelect: 'Выбор: тяни ноду, фон — панорама, колесо — зум',
+			hudAdd: 'Клик по полю — добавить ноду',
+			hudConnectSecond: 'Выбери вторую ноду{arrow} (Esc — отмена)',
+			hudConnectFirst: 'Кликни первую ноду, затем вторую{arrow}',
+			hudDelete: 'Клик по ноде или ребру — удалить',
+			confirmClear: 'Удалить все ноды и рёбра?',
+			invalidJson: 'Некорректный JSON графа',
+			readJsonError: 'Не удалось прочитать JSON: ',
+			copied: 'Скопировано!',
+		},
+		en: {
+			appTitle: 'Nav Graph Editor',
+			imageSection: 'Image',
+			imageVisible: 'show',
+			imageOpacity: 'Opacity',
+			imageNotLoaded: 'No image loaded',
+			toolSection: 'Tool',
+			toolSelect: 'Select / drag',
+			toolAdd: 'Add node',
+			toolConnect: 'Connect',
+			toolDelete: 'Delete',
+			oneWay: 'one-way connection (A → B)',
+			oneWayTitle: 'Connection only from the first node to the second',
+			toolHint: '<kbd>Space</kbd> / MMB — pan, wheel — zoom. <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> — undo/redo. <kbd>Esc</kbd> — clear selection.',
+			gridSection: 'Grid',
+			gridVisible: 'show',
+			gridSnap: 'snap',
+			gridSize: 'Step',
+			exportSection: 'Coordinate export',
+			exportFlipY: 'invert Y (y up)',
+			exportRound: 'round to integers',
+			graphSection: 'Graph',
+			nodesLabel: 'Nodes:',
+			edgesLabel: 'Edges:',
+			newGraph: 'New graph',
+			saveJson: 'Save .json',
+			loadJson: 'Load .json',
+			copyLua: 'Copy Lua',
+			downloadLua: 'Download .lua',
+			dropZone: 'Drop an image or .json',
+			selectionNone: 'Nothing selected',
+			selectionNode: 'Node {n}: x={x}, y={y}',
+			hudSelect: 'Select: drag a node, background — pan, wheel — zoom',
+			hudAdd: 'Click empty space to add a node',
+			hudConnectSecond: 'Pick the second node{arrow} (Esc to cancel)',
+			hudConnectFirst: 'Click the first node, then the second{arrow}',
+			hudDelete: 'Click a node or edge to delete',
+			confirmClear: 'Delete all nodes and edges?',
+			invalidJson: 'Invalid graph JSON',
+			readJsonError: 'Failed to read JSON: ',
+			copied: 'Copied!',
+		},
+	};
+
+	let currentLang = 'ru';
+
+	function t(key, vars) {
+		const dict = I18N[currentLang] || I18N.ru;
+		let str = dict[key];
+		if (str === undefined) str = I18N.ru[key] !== undefined ? I18N.ru[key] : key;
+		if (vars) {
+			for (const k of Object.keys(vars)) {
+				str = str.split('{' + k + '}').join(String(vars[k]));
+			}
+		}
+		return str;
+	}
 
 	const canvas = document.getElementById('canvas');
 	const canvasWrap = document.getElementById('canvasWrap');
@@ -262,6 +380,7 @@
 	const dropZone = document.getElementById('dropZone');
 	const hud = document.getElementById('hud');
 
+	const langSelectEl = document.getElementById('langSelect');
 	const imageInput = document.getElementById('imageInput');
 	const imageVisibleEl = document.getElementById('imageVisible');
 	const imageOpacityEl = document.getElementById('imageOpacity');
@@ -556,24 +675,50 @@
 		if (app.selectedNode >= 0 && app.nodes[app.selectedNode]) {
 			const n = app.nodes[app.selectedNode];
 			const ep = exportPoint(n);
-			let text = 'Нода ' + (app.selectedNode + 1) + ': x=' + n.x + ', y=' + n.y;
+			let text = t('selectionNode', { n: app.selectedNode + 1, x: n.x, y: n.y });
 			if (ep.x !== n.x || ep.y !== n.y) text += ' → (' + ep.x + ', ' + ep.y + ')';
 			selectionInfoEl.textContent = text;
 		} else {
-			selectionInfoEl.textContent = 'Ничего не выбрано';
+			selectionInfoEl.textContent = t('selectionNone');
 		}
 	}
 
 	function updateHud() {
-		if (app.tool === 'select') hud.textContent = 'Выбор: тяни ноду, фон — панорама, колесо — зум';
-		else if (app.tool === 'add') hud.textContent = 'Клик по полю — добавить ноду';
+		if (app.tool === 'select') hud.textContent = t('hudSelect');
+		else if (app.tool === 'add') hud.textContent = t('hudAdd');
 		else if (app.tool === 'connect') {
 			const arrow = app.oneWayEdge ? ' (A → B)' : '';
 			hud.textContent = app.connectFrom >= 0
-				? 'Выбери вторую ноду' + arrow + ' (Esc — отмена)'
-				: 'Кликни первую ноду, затем вторую' + arrow;
+				? t('hudConnectSecond', { arrow })
+				: t('hudConnectFirst', { arrow });
 		}
-		else if (app.tool === 'delete') hud.textContent = 'Клик по ноде или ребру — удалить';
+		else if (app.tool === 'delete') hud.textContent = t('hudDelete');
+	}
+
+	function updateImageInfo() {
+		if (app.image) {
+			imageInfoEl.textContent = app.imageName + ' — ' + app.image.width + '×' + app.image.height + ' px';
+		} else {
+			imageInfoEl.textContent = t('imageNotLoaded');
+		}
+	}
+
+	function applyLanguage(lang) {
+		currentLang = I18N[lang] ? lang : 'ru';
+		document.documentElement.lang = currentLang;
+		document.title = t('appTitle');
+		document.querySelectorAll('[data-i18n]').forEach(el => {
+			el.textContent = t(el.dataset.i18n);
+		});
+		document.querySelectorAll('[data-i18n-html]').forEach(el => {
+			el.innerHTML = t(el.dataset.i18nHtml);
+		});
+		document.querySelectorAll('[data-i18n-title]').forEach(el => {
+			el.title = t(el.dataset.i18nTitle);
+		});
+		updateImageInfo();
+		updateUI();
+		requestRender();
 	}
 
 	function updateUI() {
@@ -702,7 +847,7 @@
 
 	function clearGraph() {
 		if (app.nodes.length === 0 && app.edges.length === 0) return;
-		if (!confirm('Удалить все ноды и рёбра?')) return;
+		if (!confirm(t('confirmClear'))) return;
 		commit(() => {
 			app.nodes = [];
 			app.edges = [];
@@ -892,7 +1037,7 @@
 				app.imageName = file.name;
 				app.imageVisible = true;
 				imageVisibleEl.checked = true;
-				imageInfoEl.textContent = file.name + ' — ' + img.width + '×' + img.height + ' px';
+				updateImageInfo();
 				fitImage();
 			};
 			img.src = reader.result;
@@ -902,7 +1047,7 @@
 
 	function loadGraphFromJsonData(data) {
 		if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
-			alert('Некорректный JSON графа');
+			alert(t('invalidJson'));
 			return;
 		}
 		pushUndo(snapshot());
@@ -932,7 +1077,7 @@
 			navigator.clipboard.writeText(text).then(() => {
 				const btn = document.getElementById('copyLuaBtn');
 				const old = btn.textContent;
-				btn.textContent = 'Скопировано!';
+				btn.textContent = t('copied');
 				setTimeout(() => { btn.textContent = old; }, 1200);
 			}).catch(() => fallbackCopy(text));
 		} else {
@@ -1228,6 +1373,12 @@
 		requestRender();
 	});
 
+	langSelectEl.addEventListener('change', () => {
+		const lang = langSelectEl.value === 'en' ? 'en' : 'ru';
+		try { localStorage.setItem(LANG_KEY, lang); } catch (_) { /* ignore */ }
+		applyLanguage(lang);
+	});
+
 	document.getElementById('newGraphBtn').addEventListener('click', clearGraph);
 
 	document.getElementById('saveJsonBtn').addEventListener('click', () => {
@@ -1253,7 +1404,7 @@
 			try {
 				loadGraphFromJsonData(JSON.parse(reader.result));
 			} catch (err) {
-				alert('Не удалось прочитать JSON: ' + err.message);
+				alert(t('readJsonError') + err.message);
 			}
 		};
 		reader.readAsText(file);
@@ -1360,7 +1511,7 @@
 					try {
 						loadGraphFromJsonData(JSON.parse(reader.result));
 					} catch (err) {
-						alert('Не удалось прочитать JSON: ' + err.message);
+						alert(t('readJsonError') + err.message);
 					}
 				};
 				reader.readAsText(file);
@@ -1370,8 +1521,15 @@
 
 	// init
 	loadLocal();
+	let savedLang = 'ru';
+	try {
+		const stored = localStorage.getItem(LANG_KEY);
+		if (stored === 'en' || stored === 'ru') savedLang = stored;
+	} catch (_) { /* ignore */ }
+	langSelectEl.value = savedLang;
 	syncExportInputs();
 	setTool('select');
+	applyLanguage(savedLang);
 	resizeCanvas();
 	if (app.nodes.length || app.edges.length) {
 		// keep restored graph centered in view
