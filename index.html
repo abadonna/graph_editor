@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nav Graph Editor</title>
+<style>
+	:root {
+		--bg: #15181e;
+		--panel: #1e232c;
+		--panel-2: #262c37;
+		--border: #343c4a;
+		--text: #e7ebf2;
+		--muted: #8c97aa;
+		--accent: #ffb347;
+		--accent-2: #5cc8ff;
+		--danger: #ff5d6c;
+		--node: #ffd166;
+		--node-selected: #5cc8ff;
+		--edge: #7fd1a8;
+	}
+	* { box-sizing: border-box; }
+	html, body { height: 100%; margin: 0; overflow: hidden; }
+	body {
+		font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+		background: var(--bg);
+		color: var(--text);
+	}
+	#app { display: flex; width: 100%; height: 100%; }
+	#sidebar {
+		width: 340px;
+		min-width: 340px;
+		height: 100%;
+		overflow-y: auto;
+		background: var(--panel);
+		border-right: 1px solid var(--border);
+		padding: 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
+	h2 { font-size: 11px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; font-weight: 600; }
+	.section { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+	.row { display: flex; gap: 6px; align-items: center; }
+	.row + .row { margin-top: 8px; }
+	.row label { flex: 0 0 auto; color: var(--muted); }
+	label.check { display: flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
+	input[type="number"], input[type="text"] {
+		width: 100%;
+		min-width: 0;
+		background: #171b22;
+		color: var(--text);
+		border: 1px solid var(--border);
+		border-radius: 5px;
+		padding: 5px 7px;
+		font: inherit;
+	}
+	input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent-2); }
+	input[type="file"] { width: 100%; color: var(--muted); font: inherit; }
+	button {
+		background: #2e3644;
+		color: var(--text);
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		padding: 6px 10px;
+		font: inherit;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	button:hover { background: #3a4455; }
+	button:active { transform: translateY(1px); }
+	button.primary { background: #b8741c; border-color: #d89234; color: #fff; }
+	button.primary:hover { background: #cc8323; }
+	button.active { background: #2f6d8f; border-color: var(--accent-2); color: #fff; }
+	button.danger { border-color: #7a3940; }
+	button.danger:hover { background: #5c2a31; }
+	.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+	.tools button { width: 100%; }
+	.hint { color: var(--muted); font-size: 12px; }
+	.hint kbd {
+		background: #15181e;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		padding: 0 4px;
+		font: 11px/1.4 ui-monospace, monospace;
+		color: var(--text);
+	}
+	#imageInfo { color: var(--muted); font-size: 12px; margin-top: 6px; word-break: break-all; }
+	#stats { display: flex; gap: 14px; color: var(--muted); }
+	#stats b { color: var(--text); }
+	#selectionInfo { margin-top: 6px; color: var(--muted); font-size: 12px; min-height: 17px; }
+	#output {
+		width: 100%;
+		height: 190px;
+		resize: vertical;
+		background: #111419;
+		color: #cfe3d6;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		padding: 8px;
+		font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		white-space: pre;
+		overflow: auto;
+	}
+	#canvasWrap {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		background: #111419;
+		overflow: hidden;
+	}
+	#canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+	#hud {
+		position: absolute;
+		left: 12px;
+		bottom: 10px;
+		color: #9aa7ba;
+		font-size: 12px;
+		background: rgba(17, 20, 25, .78);
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		padding: 5px 9px;
+		pointer-events: none;
+	}
+	#dropZone {
+		position: absolute;
+		inset: 0;
+		display: none;
+		align-items: center;
+		justify-content: center;
+		background: rgba(17, 20, 25, .82);
+		border: 2px dashed var(--accent-2);
+		color: var(--text);
+		font-size: 18px;
+		pointer-events: none;
+	}
+	#dropZone.visible { display: flex; }
+	@media (max-width: 760px) {
+		#sidebar { width: 250px; min-width: 250px; padding: 8px; }
+	}
+</style>
+</head>
+<body>
+<div id="app">
+	<aside id="sidebar">
+		<h1>Nav Graph Editor</h1>
+
+		<div class="section">
+			<h2>Картинка</h2>
+			<input type="file" id="imageInput" accept="image/*">
+			<div class="row" style="margin-top:8px">
+				<label class="check"><input type="checkbox" id="imageVisible" checked> показывать</label>
+			</div>
+			<div class="row">
+				<label for="imageOpacity">Прозрачность</label>
+				<input type="range" id="imageOpacity" min="0.1" max="1" step="0.05" value="0.9" style="flex:1">
+			</div>
+			<div id="imageInfo">Картинка не загружена</div>
+		</div>
+
+		<div class="section">
+			<h2>Инструмент</h2>
+			<div class="tools" id="tools">
+				<button data-tool="select" class="active" title="V">Выбор / тащить</button>
+				<button data-tool="add" title="A">Добавить ноду</button>
+				<button data-tool="connect" title="C">Соединить</button>
+				<button data-tool="delete" title="D">Удалить</button>
+			</div>
+			<div class="row" style="margin-top:8px">
+				<label class="check" title="Связь только от первой ноды ко второй"><input type="checkbox" id="oneWayEdge"> односторонняя связь (A → B)</label>
+			</div>
+			<div class="hint" style="margin-top:8px">
+				<kbd>Space</kbd> / СКМ — панорама, колесо — зум.
+				<kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> — отмена/повтор.
+				<kbd>Esc</kbd> — сбросить выбор.
+			</div>
+		</div>
+
+		<div class="section">
+			<h2>Сетка</h2>
+			<div class="row">
+				<label class="check"><input type="checkbox" id="gridVisible" checked> показывать</label>
+				<label class="check"><input type="checkbox" id="gridSnap"> привязывать</label>
+			</div>
+			<div class="row">
+				<label for="gridSize">Шаг</label>
+				<input type="number" id="gridSize" min="1" step="1" value="64">
+			</div>
+		</div>
+
+		<div class="section">
+			<h2>Экспорт координат</h2>
+			<div class="hint" style="margin-bottom:8px">
+				x′ = x · scale + offsetX<br>
+				y′ = (±y) · scale + offsetY
+			</div>
+			<div class="row">
+				<label for="exportScale" style="width:65px">scale</label>
+				<input type="number" id="exportScale" step="any" value="1">
+			</div>
+			<div class="row">
+				<label for="exportOffsetX" style="width:65px">offsetX</label>
+				<input type="number" id="exportOffsetX" step="any" value="0">
+			</div>
+			<div class="row">
+				<label for="exportOffsetY" style="width:65px">offsetY</label>
+				<input type="number" id="exportOffsetY" step="any" value="0">
+			</div>
+			<div class="row">
+				<label class="check"><input type="checkbox" id="exportFlipY"> инвертировать Y (y вверх)</label>
+			</div>
+			<div class="row">
+				<label class="check"><input type="checkbox" id="exportRound" checked> округлять до целых</label>
+			</div>
+		</div>
+
+		<div class="section">
+			<h2>Граф</h2>
+			<div id="stats"><span>Нод: <b id="nodeCount">0</b></span><span>Рёбер: <b id="edgeCount">0</b></span></div>
+			<div id="selectionInfo"></div>
+			<div class="row" style="margin-top:8px">
+				<button id="newGraphBtn" class="danger">Новый граф</button>
+				<button id="saveJsonBtn">Сохранить .json</button>
+				<button id="loadJsonBtn">Загрузить .json</button>
+			</div>
+			<input type="file" id="jsonInput" accept=".json,application/json" style="display:none">
+			<div class="row" style="margin-top:8px">
+				<button id="copyLuaBtn">Копировать Lua</button>
+				<button id="downloadLuaBtn" class="primary">Скачать .lua</button>
+			</div>
+		</div>
+
+		<div class="section">
+			<h2>Lua</h2>
+			<textarea id="output" readonly spellcheck="false"></textarea>
+		</div>
+	</aside>
+
+	<main id="canvasWrap">
+		<canvas id="canvas"></canvas>
+		<div id="dropZone">Отпусти картинку или .json</div>
+		<div id="hud"></div>
+	</main>
+</div>
+
+<script>
+(() => {
+	'use strict';
+
+	const STORAGE_KEY = 'nav_graph_editor_v1';
+	const MIN_SCALE = 0.02;
+	const MAX_SCALE = 20;
+	const NODE_HIT_RADIUS = 11;
+	const EDGE_HIT_DISTANCE = 7;
+	const DEFAULT_EXPORT = { scale: 1, offsetX: 0, offsetY: 0, flipY: false, round: true };
+
+	const canvas = document.getElementById('canvas');
+	const canvasWrap = document.getElementById('canvasWrap');
+	const ctx = canvas.getContext('2d');
+	const dropZone = document.getElementById('dropZone');
+	const hud = document.getElementById('hud');
+
+	const imageInput = document.getElementById('imageInput');
+	const imageVisibleEl = document.getElementById('imageVisible');
+	const imageOpacityEl = document.getElementById('imageOpacity');
+	const imageInfoEl = document.getElementById('imageInfo');
+
+	const gridVisibleEl = document.getElementById('gridVisible');
+	const gridSnapEl = document.getElementById('gridSnap');
+	const gridSizeEl = document.getElementById('gridSize');
+
+	const exportScaleEl = document.getElementById('exportScale');
+	const exportOffsetXEl = document.getElementById('exportOffsetX');
+	const exportOffsetYEl = document.getElementById('exportOffsetY');
+	const exportFlipYEl = document.getElementById('exportFlipY');
+	const exportRoundEl = document.getElementById('exportRound');
+	const oneWayEdgeEl = document.getElementById('oneWayEdge');
+
+	const nodeCountEl = document.getElementById('nodeCount');
+	const edgeCountEl = document.getElementById('edgeCount');
+	const selectionInfoEl = document.getElementById('selectionInfo');
+	const outputEl = document.getElementById('output');
+	const jsonInput = document.getElementById('jsonInput');
+
+	const app = {
+		nodes: [],
+		edges: [],
+		image: null,
+		imageName: '',
+		imageVisible: true,
+		imageOpacity: 0.9,
+		tool: 'select',
+		selectedNode: -1,
+		connectFrom: -1,
+		hoverNode: -1,
+		hoverEdge: -1,
+		view: { scale: 1, x: 0, y: 0 },
+		gridVisible: true,
+		gridSnap: false,
+		gridSize: 64,
+		oneWayEdge: false,
+		export: { ...DEFAULT_EXPORT },
+		undoStack: [],
+		redoStack: [],
+		drag: null,
+		pan: null,
+		mouse: { x: 0, y: 0, inside: false },
+		spaceDown: false,
+		dirty: true,
+	};
+
+	function cloneData(data) {
+		return JSON.parse(JSON.stringify(data));
+	}
+
+	function isOneWayEdge(e) {
+		return e.length >= 3 && e[2] === false;
+	}
+
+	function normalizeEdge(e) {
+		if (!Array.isArray(e) || e.length < 2) return null;
+		const a = Number(e[0]);
+		const b = Number(e[1]);
+		if (!Number.isFinite(a) || !Number.isFinite(b) || a < 1 || b < 1 || a === b) return null;
+		return isOneWayEdge(e) ? [a, b, false] : [a, b];
+	}
+
+	function snapshot() {
+		return { nodes: cloneData(app.nodes), edges: cloneData(app.edges), export: { ...app.export } };
+	}
+
+	function restoreSnapshot(snap) {
+		app.nodes = cloneData(snap.nodes);
+		app.edges = cloneData(snap.edges);
+		app.export = { ...DEFAULT_EXPORT, ...snap.export };
+		app.selectedNode = -1;
+		app.connectFrom = -1;
+		app.hoverNode = -1;
+		app.hoverEdge = -1;
+		syncExportInputs();
+		updateUI();
+		requestRender();
+	}
+
+	function pushUndo(snap) {
+		app.undoStack.push(snap || snapshot());
+		if (app.undoStack.length > 200) app.undoStack.shift();
+		app.redoStack.length = 0;
+	}
+
+	function commit(mutator) {
+		const before = snapshot();
+		const result = mutator();
+		if (result === false) return;
+		pushUndo(before);
+		afterChange();
+	}
+
+	function afterChange() {
+		saveLocal();
+		updateUI();
+		requestRender();
+	}
+
+	function undo() {
+		if (!app.undoStack.length) return;
+		const current = snapshot();
+		const prev = app.undoStack.pop();
+		app.redoStack.push(current);
+		restoreSnapshot(prev);
+		saveLocal();
+	}
+
+	function redo() {
+		if (!app.redoStack.length) return;
+		const current = snapshot();
+		const next = app.redoStack.pop();
+		app.undoStack.push(current);
+		restoreSnapshot(next);
+		saveLocal();
+	}
+
+	function saveLocal() {
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify({
+				nodes: app.nodes,
+				edges: app.edges,
+				export: app.export,
+				gridVisible: app.gridVisible,
+				gridSnap: app.gridSnap,
+				gridSize: app.gridSize,
+				oneWayEdge: app.oneWayEdge,
+			}));
+		} catch (_) { /* ignore */ }
+	}
+
+	function loadLocal() {
+		try {
+			const raw = localStorage.getItem(STORAGE_KEY);
+			if (!raw) return false;
+			const data = JSON.parse(raw);
+			if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) return false;
+			app.nodes = data.nodes.map(n => ({ x: Number(n.x) || 0, y: Number(n.y) || 0 }));
+			app.edges = data.edges.map(normalizeEdge).filter(Boolean);
+			app.export = { ...DEFAULT_EXPORT, ...(data.export || {}) };
+			if (typeof data.gridVisible === 'boolean') app.gridVisible = data.gridVisible;
+			if (typeof data.gridSnap === 'boolean') app.gridSnap = data.gridSnap;
+			if (Number.isFinite(Number(data.gridSize)) && Number(data.gridSize) > 0) app.gridSize = Number(data.gridSize);
+			if (typeof data.oneWayEdge === 'boolean') app.oneWayEdge = data.oneWayEdge;
+			return true;
+		} catch (_) {
+			return false;
+		}
+	}
+
+	// ---------- view <-> world ----------
+	function screenToWorld(sx, sy) {
+		return {
+			x: (sx - app.view.x) / app.view.scale,
+			y: (sy - app.view.y) / app.view.scale,
+		};
+	}
+
+	function worldToScreen(wx, wy) {
+		return {
+			x: wx * app.view.scale + app.view.x,
+			y: wy * app.view.scale + app.view.y,
+		};
+	}
+
+	function fitImage() {
+		const rect = canvasWrap.getBoundingClientRect();
+		if (app.image && app.image.width > 0 && app.image.height > 0) {
+			const pad = 40;
+			const scale = Math.min((rect.width - pad * 2) / app.image.width, (rect.height - pad * 2) / app.image.height);
+			app.view.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+			app.view.x = (rect.width - app.image.width * app.view.scale) / 2;
+			app.view.y = (rect.height - app.image.height * app.view.scale) / 2;
+		} else {
+			app.view.scale = 1;
+			app.view.x = rect.width / 2;
+			app.view.y = rect.height / 2;
+		}
+		requestRender();
+	}
+
+	function snapWorld(p) {
+		let x = p.x;
+		let y = p.y;
+		if (app.gridSnap && app.gridSize > 0) {
+			x = Math.round(x / app.gridSize) * app.gridSize;
+			y = Math.round(y / app.gridSize) * app.gridSize;
+		} else {
+			x = Math.round(x);
+			y = Math.round(y);
+		}
+		return { x, y };
+	}
+
+	// ---------- export ----------
+	function exportPoint(n) {
+		const e = app.export;
+		const scale = Number(e.scale) || 0;
+		const ox = Number(e.offsetX) || 0;
+		const oy = Number(e.offsetY) || 0;
+		let x = (n.x * scale) + ox;
+		let y = ((e.flipY ? -n.y : n.y) * scale) + oy;
+		if (e.round) {
+			x = Math.round(x);
+			y = Math.round(y);
+		} else {
+			x = Math.round(x * 100) / 100;
+			y = Math.round(y * 100) / 100;
+		}
+		if (Object.is(x, -0)) x = 0;
+		if (Object.is(y, -0)) y = 0;
+		return { x, y };
+	}
+
+	function formatNumber(n) {
+		if (Number.isInteger(n)) return String(n);
+		return String(n);
+	}
+
+	function generateLua() {
+		const lines = [];
+		lines.push('-- edges: { a, b } = both directions, { a, b, false } = only a -> b');
+		lines.push('local nodes = {');
+		app.nodes.forEach((n, i) => {
+			const p = exportPoint(n);
+			lines.push('\t{ x = ' + formatNumber(p.x) + ', y = ' + formatNumber(p.y) + ' }, -- ' + (i + 1));
+		});
+		lines.push('}');
+		lines.push('');
+		lines.push('local edges = {');
+
+		if (app.edges.length > 0) {
+			const items = app.edges.map(e => isOneWayEdge(e)
+				? '{ ' + e[0] + ', ' + e[1] + ', false }'
+				: '{ ' + e[0] + ', ' + e[1] + ' }');
+			const perLine = 5;
+			for (let i = 0; i < items.length; i += perLine) {
+				const chunk = items.slice(i, i + perLine).join(', ');
+				const comma = i + perLine < items.length ? ',' : ',';
+				lines.push('\t' + chunk + comma);
+			}
+		}
+
+		lines.push('}');
+		lines.push('');
+		lines.push('return {');
+		lines.push('\tnodes = nodes,');
+		lines.push('\tedges = edges,');
+		lines.push('}');
+		lines.push('');
+		return lines.join('\n');
+	}
+
+	function updateOutput() {
+		outputEl.value = generateLua();
+	}
+
+	// ---------- UI ----------
+	function setTool(tool) {
+		app.tool = tool;
+		app.connectFrom = -1;
+		document.querySelectorAll('#tools button').forEach(btn => {
+			btn.classList.toggle('active', btn.dataset.tool === tool);
+		});
+		updateHud();
+		requestRender();
+	}
+
+	function syncExportInputs() {
+		exportScaleEl.value = app.export.scale;
+		exportOffsetXEl.value = app.export.offsetX;
+		exportOffsetYEl.value = app.export.offsetY;
+		exportFlipYEl.checked = !!app.export.flipY;
+		exportRoundEl.checked = !!app.export.round;
+		gridVisibleEl.checked = !!app.gridVisible;
+		gridSnapEl.checked = !!app.gridSnap;
+		gridSizeEl.value = app.gridSize;
+		imageVisibleEl.checked = !!app.imageVisible;
+		imageOpacityEl.value = app.imageOpacity;
+		oneWayEdgeEl.checked = !!app.oneWayEdge;
+	}
+
+	function updateStats() {
+		nodeCountEl.textContent = String(app.nodes.length);
+		edgeCountEl.textContent = String(app.edges.length);
+	}
+
+	function updateSelectionInfo() {
+		if (app.selectedNode >= 0 && app.nodes[app.selectedNode]) {
+			const n = app.nodes[app.selectedNode];
+			const ep = exportPoint(n);
+			let text = 'Нода ' + (app.selectedNode + 1) + ': x=' + n.x + ', y=' + n.y;
+			if (ep.x !== n.x || ep.y !== n.y) text += ' → (' + ep.x + ', ' + ep.y + ')';
+			selectionInfoEl.textContent = text;
+		} else {
+			selectionInfoEl.textContent = 'Ничего не выбрано';
+		}
+	}
+
+	function updateHud() {
+		if (app.tool === 'select') hud.textContent = 'Выбор: тяни ноду, фон — панорама, колесо — зум';
+		else if (app.tool === 'add') hud.textContent = 'Клик по полю — добавить ноду';
+		else if (app.tool === 'connect') {
+			const arrow = app.oneWayEdge ? ' (A → B)' : '';
+			hud.textContent = app.connectFrom >= 0
+				? 'Выбери вторую ноду' + arrow + ' (Esc — отмена)'
+				: 'Кликни первую ноду, затем вторую' + arrow;
+		}
+		else if (app.tool === 'delete') hud.textContent = 'Клик по ноде или ребру — удалить';
+	}
+
+	function updateUI() {
+		updateStats();
+		updateSelectionInfo();
+		updateOutput();
+		updateHud();
+	}
+
+	function requestRender() {
+		app.dirty = true;
+	}
+
+	// ---------- hit testing ----------
+	function distanceSq(a, b) {
+		const dx = a.x - b.x;
+		const dy = a.y - b.y;
+		return dx * dx + dy * dy;
+	}
+
+	function distToSegment(px, py, ax, ay, bx, by) {
+		const vx = bx - ax;
+		const vy = by - ay;
+		const wx = px - ax;
+		const wy = py - ay;
+		const lenSq = vx * vx + vy * vy;
+		if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+		let t = (wx * vx + wy * vy) / lenSq;
+		t = Math.max(0, Math.min(1, t));
+		const cx = ax + vx * t;
+		const cy = ay + vy * t;
+		return Math.hypot(px - cx, py - cy);
+	}
+
+	function findNodeAtScreen(sx, sy) {
+		let best = -1;
+		let bestD = NODE_HIT_RADIUS * NODE_HIT_RADIUS;
+		for (let i = app.nodes.length - 1; i >= 0; i--) {
+			const s = worldToScreen(app.nodes[i].x, app.nodes[i].y);
+			const d = (s.x - sx) * (s.x - sx) + (s.y - sy) * (s.y - sy);
+			if (d <= bestD) {
+				bestD = d;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	function findEdgeAtScreen(sx, sy) {
+		let best = -1;
+		let bestD = EDGE_HIT_DISTANCE;
+		for (let i = 0; i < app.edges.length; i++) {
+			const e = app.edges[i];
+			const a = app.nodes[e[0] - 1];
+			const b = app.nodes[e[1] - 1];
+			if (!a || !b) continue;
+			const sa = worldToScreen(a.x, a.y);
+			const sb = worldToScreen(b.x, b.y);
+			const d = distToSegment(sx, sy, sa.x, sa.y, sb.x, sb.y);
+			if (d <= bestD) {
+				bestD = d;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	// ---------- mutations ----------
+	function addNode(worldPos) {
+		const p = snapWorld(worldPos);
+		commit(() => {
+			app.nodes.push(p);
+			app.selectedNode = app.nodes.length - 1;
+		});
+	}
+
+	function deleteNode(index) {
+		if (index < 0 || index >= app.nodes.length) return;
+		commit(() => {
+			const removed = index + 1;
+			app.nodes.splice(index, 1);
+			app.edges = app.edges
+				.filter(e => e[0] !== removed && e[1] !== removed)
+				.map(e => {
+					const a = e[0] > removed ? e[0] - 1 : e[0];
+					const b = e[1] > removed ? e[1] - 1 : e[1];
+					return isOneWayEdge(e) ? [a, b, false] : [a, b];
+				});
+			app.selectedNode = -1;
+			app.connectFrom = -1;
+		});
+	}
+
+	function addEdge(aIndex, bIndex, oneWay) {
+		if (aIndex === bIndex || aIndex < 0 || bIndex < 0) return false;
+		const a = aIndex + 1;
+		const b = bIndex + 1;
+		const existingIndex = app.edges.findIndex(e =>
+			(e[0] === a && e[1] === b) || (e[0] === b && e[1] === a));
+
+		if (existingIndex >= 0) {
+			const existing = app.edges[existingIndex];
+			if (!isOneWayEdge(existing)) return false;
+			const existingSameDir = existing[0] === a && existing[1] === b;
+			if (oneWay && existingSameDir) return false;
+			// Existing one-way edge + reverse direction or a bidirectional request:
+			// upgrade it to bidirectional so both directions are available.
+			commit(() => {
+				app.edges[existingIndex] = [existing[0], existing[1]];
+			});
+			return true;
+		}
+
+		commit(() => {
+			app.edges.push(oneWay ? [a, b, false] : [a, b]);
+		});
+		return true;
+	}
+
+	function deleteEdge(index) {
+		if (index < 0 || index >= app.edges.length) return;
+		commit(() => {
+			app.edges.splice(index, 1);
+		});
+	}
+
+	function clearGraph() {
+		if (app.nodes.length === 0 && app.edges.length === 0) return;
+		if (!confirm('Удалить все ноды и рёбра?')) return;
+		commit(() => {
+			app.nodes = [];
+			app.edges = [];
+			app.selectedNode = -1;
+			app.connectFrom = -1;
+		});
+	}
+
+	// ---------- events ----------
+	function updateMouseFromEvent(e) {
+		const rect = canvas.getBoundingClientRect();
+		app.mouse.x = e.clientX - rect.left;
+		app.mouse.y = e.clientY - rect.top;
+		app.mouse.inside = true;
+	}
+
+	function onPointerDown(e) {
+		updateMouseFromEvent(e);
+		const sx = app.mouse.x;
+		const sy = app.mouse.y;
+
+		if (e.button === 1 || (e.button === 0 && app.spaceDown)) {
+			app.pan = { startX: sx, startY: sy, viewX: app.view.x, viewY: app.view.y };
+			e.preventDefault();
+			return;
+		}
+		if (e.button !== 0) return;
+
+		const nodeIndex = findNodeAtScreen(sx, sy);
+
+		if (app.tool === 'select') {
+			if (nodeIndex >= 0) {
+				app.selectedNode = nodeIndex;
+				app.connectFrom = -1;
+				const n = app.nodes[nodeIndex];
+				app.drag = {
+					index: nodeIndex,
+					offsetX: n.x - screenToWorld(sx, sy).x,
+					offsetY: n.y - screenToWorld(sx, sy).y,
+					before: snapshot(),
+					moved: false,
+				};
+				updateUI();
+				requestRender();
+			} else {
+				app.selectedNode = -1;
+				app.connectFrom = -1;
+				app.pan = { startX: sx, startY: sy, viewX: app.view.x, viewY: app.view.y };
+				updateUI();
+				requestRender();
+			}
+			e.preventDefault();
+			return;
+		}
+
+		if (app.tool === 'add') {
+			const p = screenToWorld(sx, sy);
+			addNode(p);
+			updateUI();
+			e.preventDefault();
+			return;
+		}
+
+		if (app.tool === 'connect') {
+			if (nodeIndex >= 0) {
+				if (app.connectFrom < 0) {
+					app.connectFrom = nodeIndex;
+					app.selectedNode = nodeIndex;
+				} else if (app.connectFrom === nodeIndex) {
+					app.connectFrom = -1;
+				} else {
+					const from = app.connectFrom;
+					app.connectFrom = -1;
+					addEdge(from, nodeIndex, app.oneWayEdge);
+					app.selectedNode = nodeIndex;
+				}
+				updateUI();
+				requestRender();
+			} else {
+				app.connectFrom = -1;
+				updateUI();
+				requestRender();
+			}
+			e.preventDefault();
+			return;
+		}
+
+		if (app.tool === 'delete') {
+			if (nodeIndex >= 0) {
+				deleteNode(nodeIndex);
+			} else {
+				const edgeIndex = findEdgeAtScreen(sx, sy);
+				if (edgeIndex >= 0) deleteEdge(edgeIndex);
+			}
+			updateUI();
+			e.preventDefault();
+			return;
+		}
+	}
+
+	function onPointerMove(e) {
+		updateMouseFromEvent(e);
+		const sx = app.mouse.x;
+		const sy = app.mouse.y;
+
+		if (app.pan) {
+			app.view.x = app.pan.viewX + (sx - app.pan.startX);
+			app.view.y = app.pan.viewY + (sy - app.pan.startY);
+			requestRender();
+			return;
+		}
+
+		if (app.drag) {
+			const world = screenToWorld(sx, sy);
+			const p = snapWorld({ x: world.x + app.drag.offsetX, y: world.y + app.drag.offsetY });
+			const n = app.nodes[app.drag.index];
+			if (n && (n.x !== p.x || n.y !== p.y)) {
+				n.x = p.x;
+				n.y = p.y;
+				app.drag.moved = true;
+				updateSelectionInfo();
+				updateOutput();
+				requestRender();
+			}
+			return;
+		}
+
+		const hoverNode = findNodeAtScreen(sx, sy);
+		let hoverEdge = -1;
+		if (hoverNode < 0 && app.tool === 'delete') hoverEdge = findEdgeAtScreen(sx, sy);
+		if (hoverNode !== app.hoverNode || hoverEdge !== app.hoverEdge) {
+			app.hoverNode = hoverNode;
+			app.hoverEdge = hoverEdge;
+		}
+		requestRender();
+	}
+
+	function onPointerUp(e) {
+		updateMouseFromEvent(e);
+		if (app.pan) {
+			app.pan = null;
+			return;
+		}
+		if (app.drag) {
+			const drag = app.drag;
+			app.drag = null;
+			if (drag.moved) {
+				// The node was modified in place; restore before-state only for undo history.
+				pushUndo(drag.before);
+				afterChange();
+			}
+		}
+	}
+
+	function onWheel(e) {
+		updateMouseFromEvent(e);
+		e.preventDefault();
+		const sx = app.mouse.x;
+		const sy = app.mouse.y;
+		const before = screenToWorld(sx, sy);
+		const factor = Math.exp(-e.deltaY * 0.0015);
+		const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, app.view.scale * factor));
+		app.view.scale = nextScale;
+		app.view.x = sx - before.x * nextScale;
+		app.view.y = sy - before.y * nextScale;
+		requestRender();
+	}
+
+	function onContextMenu(e) {
+		e.preventDefault();
+		updateMouseFromEvent(e);
+		const idx = findNodeAtScreen(app.mouse.x, app.mouse.y);
+		if (idx >= 0) deleteNode(idx);
+		else {
+			const edgeIdx = findEdgeAtScreen(app.mouse.x, app.mouse.y);
+			if (edgeIdx >= 0) deleteEdge(edgeIdx);
+		}
+	}
+
+	function loadImageFromFile(file) {
+		if (!file || !file.type.startsWith('image/')) return;
+		const reader = new FileReader();
+		reader.onload = () => {
+			const img = new Image();
+			img.onload = () => {
+				app.image = img;
+				app.imageName = file.name;
+				app.imageVisible = true;
+				imageVisibleEl.checked = true;
+				imageInfoEl.textContent = file.name + ' — ' + img.width + '×' + img.height + ' px';
+				fitImage();
+			};
+			img.src = reader.result;
+		};
+		reader.readAsDataURL(file);
+	}
+
+	function loadGraphFromJsonData(data) {
+		if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+			alert('Некорректный JSON графа');
+			return;
+		}
+		pushUndo(snapshot());
+		app.nodes = data.nodes.map(n => ({ x: Number(n.x) || 0, y: Number(n.y) || 0 }));
+		app.edges = data.edges.map(normalizeEdge).filter(Boolean);
+		app.export = { ...DEFAULT_EXPORT, ...(data.export || {}) };
+		app.selectedNode = -1;
+		app.connectFrom = -1;
+		syncExportInputs();
+		afterChange();
+	}
+
+	function downloadFile(filename, text, mime) {
+		const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = filename;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
+	function copyText(text) {
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).then(() => {
+				const btn = document.getElementById('copyLuaBtn');
+				const old = btn.textContent;
+				btn.textContent = 'Скопировано!';
+				setTimeout(() => { btn.textContent = old; }, 1200);
+			}).catch(() => fallbackCopy(text));
+		} else {
+			fallbackCopy(text);
+		}
+	}
+
+	function fallbackCopy(text) {
+		outputEl.focus();
+		outputEl.select();
+		try { document.execCommand('copy'); } catch (_) { /* ignore */ }
+		window.getSelection().removeAllRanges();
+	}
+
+	// ---------- rendering ----------
+	function resizeCanvas() {
+		const rect = canvasWrap.getBoundingClientRect();
+		const dpr = window.devicePixelRatio || 1;
+		const w = Math.max(1, Math.floor(rect.width * dpr));
+		const h = Math.max(1, Math.floor(rect.height * dpr));
+		if (canvas.width !== w || canvas.height !== h) {
+			canvas.width = w;
+			canvas.height = h;
+		}
+		requestRender();
+	}
+
+	function drawArrowHead(fromX, fromY, toX, toY, color, offset, size) {
+		const dx = toX - fromX;
+		const dy = toY - fromY;
+		const len = Math.hypot(dx, dy);
+		if (len < 1) return;
+		const ux = dx / len;
+		const uy = dy / len;
+		const tipX = toX - ux * offset;
+		const tipY = toY - uy * offset;
+		const arrowLen = Math.min(size, Math.max(0, len - offset));
+		if (arrowLen < 2) return;
+		const halfW = arrowLen * 0.45;
+		const baseX = tipX - ux * arrowLen;
+		const baseY = tipY - uy * arrowLen;
+		const px = -uy;
+		const py = ux;
+		ctx.save();
+		ctx.fillStyle = color;
+		ctx.beginPath();
+		ctx.moveTo(tipX, tipY);
+		ctx.lineTo(baseX + px * halfW, baseY + py * halfW);
+		ctx.lineTo(baseX - px * halfW, baseY - py * halfW);
+		ctx.closePath();
+		ctx.fill();
+		ctx.restore();
+	}
+
+	function render() {
+		app.dirty = false;
+		const rect = canvasWrap.getBoundingClientRect();
+		const cw = rect.width;
+		const ch = rect.height;
+		const dpr = window.devicePixelRatio || 1;
+
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.clearRect(0, 0, cw, ch);
+		ctx.fillStyle = '#111419';
+		ctx.fillRect(0, 0, cw, ch);
+
+		// image
+		if (app.image && app.imageVisible) {
+			ctx.save();
+			ctx.globalAlpha = app.imageOpacity;
+			ctx.imageSmoothingEnabled = true;
+			ctx.drawImage(
+				app.image,
+				app.view.x,
+				app.view.y,
+				app.image.width * app.view.scale,
+				app.image.height * app.view.scale
+			);
+			ctx.restore();
+		}
+
+		// grid
+		if (app.gridVisible && app.gridSize > 0) {
+			const stepScreen = app.gridSize * app.view.scale;
+			if (stepScreen >= 6) {
+				const topLeft = screenToWorld(0, 0);
+				const bottomRight = screenToWorld(cw, ch);
+				const startX = Math.floor(topLeft.x / app.gridSize) * app.gridSize;
+				const endX = Math.ceil(bottomRight.x / app.gridSize) * app.gridSize;
+				const startY = Math.floor(topLeft.y / app.gridSize) * app.gridSize;
+				const endY = Math.ceil(bottomRight.y / app.gridSize) * app.gridSize;
+
+				ctx.save();
+				ctx.lineWidth = 1;
+				ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+				ctx.beginPath();
+				for (let x = startX; x <= endX; x += app.gridSize) {
+					const sx = x * app.view.scale + app.view.x;
+					ctx.moveTo(Math.round(sx) + 0.5, 0);
+					ctx.lineTo(Math.round(sx) + 0.5, ch);
+				}
+				for (let y = startY; y <= endY; y += app.gridSize) {
+					const sy = y * app.view.scale + app.view.y;
+					ctx.moveTo(0, Math.round(sy) + 0.5);
+					ctx.lineTo(cw, Math.round(sy) + 0.5);
+				}
+				ctx.stroke();
+				ctx.restore();
+			}
+		}
+
+		// edges
+		for (let i = 0; i < app.edges.length; i++) {
+			const e = app.edges[i];
+			const a = app.nodes[e[0] - 1];
+			const b = app.nodes[e[1] - 1];
+			if (!a || !b) continue;
+			const sa = worldToScreen(a.x, a.y);
+			const sb = worldToScreen(b.x, b.y);
+			const oneWay = isOneWayEdge(e);
+			const edgeColor = (app.hoverEdge === i) ? '#ff5d6c' : (oneWay ? '#ffb347' : '#7fd1a8');
+			ctx.save();
+			ctx.lineWidth = (app.hoverEdge === i) ? 4 : 2.5;
+			ctx.strokeStyle = edgeColor;
+			ctx.beginPath();
+			ctx.moveTo(sa.x, sa.y);
+			ctx.lineTo(sb.x, sb.y);
+			ctx.stroke();
+			ctx.restore();
+			if (oneWay) drawArrowHead(sa.x, sa.y, sb.x, sb.y, edgeColor, 10, 11);
+		}
+
+		// pending edge
+		if (app.tool === 'connect' && app.connectFrom >= 0 && app.nodes[app.connectFrom]) {
+			const a = app.nodes[app.connectFrom];
+			const sa = worldToScreen(a.x, a.y);
+			ctx.save();
+			ctx.lineWidth = 2;
+			ctx.setLineDash([5, 5]);
+			ctx.strokeStyle = '#5cc8ff';
+			ctx.beginPath();
+			ctx.moveTo(sa.x, sa.y);
+			if (app.mouse.inside) ctx.lineTo(app.mouse.x, app.mouse.y);
+			ctx.stroke();
+			ctx.restore();
+			if (app.oneWayEdge && app.mouse.inside) {
+				drawArrowHead(sa.x, sa.y, app.mouse.x, app.mouse.y, '#5cc8ff', 0, 10);
+			}
+		}
+
+		// nodes
+		for (let i = 0; i < app.nodes.length; i++) {
+			const n = app.nodes[i];
+			const s = worldToScreen(n.x, n.y);
+			const selected = i === app.selectedNode;
+			const isConnectFrom = i === app.connectFrom;
+			const hovered = i === app.hoverNode;
+
+			let radius = 7;
+			if (selected || isConnectFrom) radius = 9;
+			if (app.tool === 'delete' && (hovered || selected)) radius = 10;
+
+			ctx.save();
+			ctx.beginPath();
+			ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
+			let fill = '#ffd166';
+			if (isConnectFrom) fill = '#5cc8ff';
+			else if (selected) fill = '#5cc8ff';
+			else if (app.tool === 'delete' && hovered) fill = '#ff5d6c';
+
+			if (hovered && !selected && !isConnectFrom) fill = '#ffe29a';
+
+			ctx.fillStyle = fill;
+			ctx.fill();
+			ctx.lineWidth = selected || isConnectFrom ? 2 : 1.5;
+			ctx.strokeStyle = selected || isConnectFrom ? '#ffffff' : 'rgba(17, 20, 25, 0.85)';
+			ctx.stroke();
+			ctx.restore();
+
+			// label
+			const label = String(i + 1);
+			ctx.save();
+			ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+			ctx.textAlign = 'left';
+			ctx.textBaseline = 'middle';
+			const metrics = ctx.measureText(label);
+			const bw = metrics.width + 8;
+			const bh = 16;
+			const lx = s.x + 11;
+			const ly = s.y - 13;
+			ctx.fillStyle = 'rgba(17, 20, 25, 0.78)';
+			ctx.beginPath();
+			const rr = 4;
+			ctx.moveTo(lx + rr, ly);
+			ctx.lineTo(lx + bw - rr, ly);
+			ctx.quadraticCurveTo(lx + bw, ly, lx + bw, ly + rr);
+			ctx.lineTo(lx + bw, ly + bh - rr);
+			ctx.quadraticCurveTo(lx + bw, ly + bh, lx + bw - rr, ly + bh);
+			ctx.lineTo(lx + rr, ly + bh);
+			ctx.quadraticCurveTo(lx, ly + bh, lx, ly + bh - rr);
+			ctx.lineTo(lx, ly + rr);
+			ctx.quadraticCurveTo(lx, ly, lx + rr, ly);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = selected || isConnectFrom ? '#5cc8ff' : '#e7ebf2';
+			ctx.fillText(label, lx + 4, ly + bh / 2 + 0.5);
+			ctx.restore();
+		}
+
+		// coordinates under cursor
+		if (app.mouse.inside) {
+			const w = screenToWorld(app.mouse.x, app.mouse.y);
+			ctx.save();
+			ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+			ctx.fillStyle = 'rgba(231, 235, 242, 0.55)';
+			ctx.textAlign = 'right';
+			ctx.textBaseline = 'top';
+			ctx.fillText('x: ' + Math.round(w.x) + '  y: ' + Math.round(w.y), cw - 10, 10);
+			ctx.restore();
+		}
+	}
+
+	function frame() {
+		if (app.dirty) render();
+		requestAnimationFrame(frame);
+	}
+
+	// ---------- wiring ----------
+	document.querySelectorAll('#tools button').forEach(btn => {
+		btn.addEventListener('click', () => setTool(btn.dataset.tool));
+	});
+
+	imageInput.addEventListener('change', (e) => {
+		const file = e.target.files && e.target.files[0];
+		if (file) loadImageFromFile(file);
+		imageInput.value = '';
+	});
+
+	imageVisibleEl.addEventListener('change', () => {
+		app.imageVisible = imageVisibleEl.checked;
+		requestRender();
+	});
+
+	imageOpacityEl.addEventListener('input', () => {
+		app.imageOpacity = Number(imageOpacityEl.value) || 0.9;
+		requestRender();
+	});
+
+	gridVisibleEl.addEventListener('change', () => {
+		app.gridVisible = gridVisibleEl.checked;
+		saveLocal();
+		requestRender();
+	});
+
+	gridSnapEl.addEventListener('change', () => {
+		app.gridSnap = gridSnapEl.checked;
+		saveLocal();
+	});
+
+	gridSizeEl.addEventListener('change', () => {
+		const v = parseFloat(gridSizeEl.value);
+		if (Number.isFinite(v) && v > 0) {
+			app.gridSize = v;
+			saveLocal();
+			requestRender();
+		}
+	});
+
+	function onExportInputChange() {
+		app.export = {
+			scale: Number(exportScaleEl.value) || 0,
+			offsetX: Number(exportOffsetXEl.value) || 0,
+			offsetY: Number(exportOffsetYEl.value) || 0,
+			flipY: exportFlipYEl.checked,
+			round: exportRoundEl.checked,
+		};
+		saveLocal();
+		updateSelectionInfo();
+		updateOutput();
+		requestRender();
+	}
+
+	exportScaleEl.addEventListener('input', onExportInputChange);
+	exportOffsetXEl.addEventListener('input', onExportInputChange);
+	exportOffsetYEl.addEventListener('input', onExportInputChange);
+	exportFlipYEl.addEventListener('change', onExportInputChange);
+	exportRoundEl.addEventListener('change', onExportInputChange);
+
+	oneWayEdgeEl.addEventListener('change', () => {
+		app.oneWayEdge = oneWayEdgeEl.checked;
+		saveLocal();
+		updateHud();
+		requestRender();
+	});
+
+	document.getElementById('newGraphBtn').addEventListener('click', clearGraph);
+
+	document.getElementById('saveJsonBtn').addEventListener('click', () => {
+		const data = {
+			version: 1,
+			imageName: app.imageName || null,
+			nodes: app.nodes,
+			edges: app.edges,
+			export: app.export,
+		};
+		downloadFile('nav_graph.json', JSON.stringify(data, null, 2), 'application/json');
+	});
+
+	document.getElementById('loadJsonBtn').addEventListener('click', () => {
+		jsonInput.click();
+	});
+
+	jsonInput.addEventListener('change', (e) => {
+		const file = e.target.files && e.target.files[0];
+		if (!file) return;
+		const reader = new FileReader();
+		reader.onload = () => {
+			try {
+				loadGraphFromJsonData(JSON.parse(reader.result));
+			} catch (err) {
+				alert('Не удалось прочитать JSON: ' + err.message);
+			}
+		};
+		reader.readAsText(file);
+		jsonInput.value = '';
+	});
+
+	document.getElementById('copyLuaBtn').addEventListener('click', () => {
+		copyText(outputEl.value);
+	});
+
+	document.getElementById('downloadLuaBtn').addEventListener('click', () => {
+		downloadFile('nav_graph.lua', outputEl.value, 'text/plain;charset=utf-8');
+	});
+
+	canvas.addEventListener('mousedown', onPointerDown);
+	window.addEventListener('mousemove', onPointerMove);
+	window.addEventListener('mouseup', onPointerUp);
+	canvas.addEventListener('mouseleave', () => {
+		app.mouse.inside = false;
+		requestRender();
+	});
+	canvas.addEventListener('mouseenter', () => {
+		app.mouse.inside = true;
+	});
+	canvas.addEventListener('wheel', onWheel, { passive: false });
+	canvas.addEventListener('contextmenu', onContextMenu);
+
+	window.addEventListener('keydown', (e) => {
+		if (e.code === 'Space') {
+			app.spaceDown = true;
+			canvas.style.cursor = 'grab';
+			e.preventDefault();
+			return;
+		}
+		const tag = (e.target && e.target.tagName) || '';
+		if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+		const key = e.key.toLowerCase();
+		if ((e.ctrlKey || e.metaKey) && key === 'z') {
+			e.preventDefault();
+			if (e.shiftKey) redo(); else undo();
+			return;
+		}
+		if ((e.ctrlKey || e.metaKey) && key === 'y') {
+			e.preventDefault();
+			redo();
+			return;
+		}
+		if (key === 'v' || key === '1') setTool('select');
+		else if (key === 'a' || key === '2') setTool('add');
+		else if (key === 'c' || key === '3') setTool('connect');
+		else if (key === 'd' || key === '4') setTool('delete');
+		else if (key === 'f') fitImage();
+		else if (e.key === 'Escape') {
+			app.connectFrom = -1;
+			app.selectedNode = -1;
+			updateUI();
+			requestRender();
+		} else if (e.key === 'Delete' || e.key === 'Backspace') {
+			if (app.selectedNode >= 0) {
+				deleteNode(app.selectedNode);
+				updateUI();
+			}
+		}
+	});
+
+	window.addEventListener('keyup', (e) => {
+		if (e.code === 'Space') {
+			app.spaceDown = false;
+			canvas.style.cursor = '';
+		}
+	});
+
+	// drag & drop image/json
+	let dragDepth = 0;
+	window.addEventListener('dragenter', (e) => {
+		e.preventDefault();
+		dragDepth++;
+		dropZone.classList.add('visible');
+	});
+	window.addEventListener('dragover', (e) => {
+		e.preventDefault();
+	});
+	window.addEventListener('dragleave', (e) => {
+		e.preventDefault();
+		dragDepth--;
+		if (dragDepth <= 0) {
+			dragDepth = 0;
+			dropZone.classList.remove('visible');
+		}
+	});
+	window.addEventListener('drop', (e) => {
+		e.preventDefault();
+		dragDepth = 0;
+		dropZone.classList.remove('visible');
+		const files = e.dataTransfer && e.dataTransfer.files;
+		if (!files) return;
+		for (const file of files) {
+			if (file.type.startsWith('image/')) {
+				loadImageFromFile(file);
+			} else if (file.name.toLowerCase().endsWith('.json') || file.type === 'application/json') {
+				const reader = new FileReader();
+				reader.onload = () => {
+					try {
+						loadGraphFromJsonData(JSON.parse(reader.result));
+					} catch (err) {
+						alert('Не удалось прочитать JSON: ' + err.message);
+					}
+				};
+				reader.readAsText(file);
+			}
+		}
+	});
+
+	// init
+	loadLocal();
+	syncExportInputs();
+	setTool('select');
+	resizeCanvas();
+	if (app.nodes.length || app.edges.length) {
+		// keep restored graph centered in view
+		app.view.x = canvasWrap.clientWidth / 2;
+		app.view.y = canvasWrap.clientHeight / 2;
+	} else {
+		fitImage();
+	}
+	updateUI();
+	requestAnimationFrame(frame);
+
+	if (window.ResizeObserver) {
+		new ResizeObserver(resizeCanvas).observe(canvasWrap);
+	} else {
+		window.addEventListener('resize', resizeCanvas);
+	}
+})();
+</script>
+</body>
+</html>
